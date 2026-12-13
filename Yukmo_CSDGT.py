@@ -14,9 +14,27 @@ import random
 
 from openai import OpenAI
 
-VERSION = "0.0.1 Alpha"
+VERSION = "0.0.2 Alpha"
 
 need_setup = True
+
+
+def content_to_text(content):
+    if isinstance(content, list):
+        parts = []
+        for part in content:
+            if isinstance(part, dict) and part.get("type") == "text":
+                parts.append(part.get("text", ""))
+        return "".join(parts)
+    return content or ""
+
+
+def extract_json(text):
+    start = text.find("{")
+    end = text.rfind("}")
+    if start != -1 and end > start:
+        return text[start:end + 1]
+    return text
 
 while True:
     if need_setup:
@@ -31,7 +49,10 @@ while True:
         print("3. Mistral AI, Standard")
         print("4. Mistral AI, European Union")
         print("5. HuggingFace Inference")
-        convenience_config=int(input())
+        try:
+            convenience_config=int(input())
+        except ValueError:
+            convenience_config=1
         if convenience_config != 0 and convenience_config != 1 and convenience_config != 2 and convenience_config != 3 and convenience_config != 4 and convenience_config != 5:
             convenience_config=1
             print("Option not set for config. Set to 1.")
@@ -67,7 +88,11 @@ while True:
 
         if convenience_config == 0:
             print("*[4/6] Temperature:")
-            temp=float(input())
+            try:
+                temp=float(input())
+            except ValueError:
+                temp=0.65
+                print("Temperature not a number. Set to 0.65.")
         else:
             temp=0.65
             print("[4/6] Temperature set to 0.65")
@@ -77,7 +102,7 @@ while True:
         use_mojeek = input() or "0"
         if use_mojeek == "1":
             print("[5/6] Mojeek API Key:")
-            mojeek_key = input()
+            mojeek_key = input().strip()
         else:
             mojeek_key = ""
 
@@ -95,7 +120,12 @@ while True:
         print("*[1/3] Dataset Topic(s):")
         topic = input().strip()
         print("*[2/3] Number of examples:")
-        eg_num = int(input())
+        while True:
+            try:
+                eg_num = int(input())
+                break
+            except ValueError:
+                print("Please enter a whole number:")
         print("*[3/3] Output file:")
         filename = input() or "custom_dataset.jsonl"
 
@@ -197,7 +227,7 @@ while True:
                 ],
                 temperature=temp,
             )
-            reply_text = reply.choices[0].message.content.strip()
+            reply_text = content_to_text(reply.choices[0].message.content).strip()
             if reply_text.startswith("```"):
                 first_line_break = reply_text.find("\n")
                 inside_fence = reply_text[first_line_break + 1:]
@@ -207,7 +237,7 @@ while True:
                 reply_text = inside_fence.strip()
             if show_raw == "1":
                 print("Raw reply: " + repr(reply.choices[0].message.content))
-            record = json.loads(reply_text)
+            record = json.loads(extract_json(reply_text))
             file.write(json.dumps(record) + "\n")
             saved = saved + 1
         except Exception as problem:
@@ -278,6 +308,7 @@ while True:
     if edit_on == "1":
         edit_client = client
         edit_model = model
+        edit_temp = 0.2
         print("Using the current model config for editing.")
     elif edit_on == "2":
         print()
@@ -290,7 +321,10 @@ while True:
         print("3. Mistral AI, Standard")
         print("4. Mistral AI, European Union")
         print("5. HuggingFace Inference")
-        edit_config = int(input())
+        try:
+            edit_config = int(input())
+        except ValueError:
+            edit_config = 1
         if edit_config != 0 and edit_config != 1 and edit_config != 2 and edit_config != 3 and edit_config != 4 and edit_config != 5:
             edit_config = 1
             print("Option not set for config. Set to 1.")
@@ -319,12 +353,15 @@ while True:
         edit_model = input().strip()
         if edit_config == 0:
             print("*[5/5] Temperature:")
-            edit_temp = float(input())
+            try:
+                edit_temp = float(input())
+            except ValueError:
+                edit_temp = 0.2
+                print("Temperature not a number. Set to 0.2.")
         else:
             edit_temp = 0.2
             print("[5/5] Temperature set to 0.2")
         edit_client = OpenAI(base_url=edit_base_url, api_key=edit_api_key)
-        edit_temp = 0.2
         print("Using a new model config for editing.")
 
     if edit_on == "1" or edit_on == "2":
@@ -338,7 +375,6 @@ while True:
             "If you keep it, also include the keys 'question' and 'answer' with the final version, "
             "which may be unchanged, corrected or reworded."
         )
-        edit_temp = 0.2
         kept = []
         kept_questions = []
         kept_unchanged = 0
@@ -367,8 +403,8 @@ while True:
                     "Kept questions so far:\n"
                     + kept_list + "\n\n"
                     "Record to edit:\n"
-                    "Question: " + record["question"] + "\n"
-                    "Answer: " + record["answer"] + "\n\n"
+                    "Question: " + str(record["question"]) + "\n"
+                    "Answer: " + str(record["answer"]) + "\n\n"
                     "Edit this record according to your instructions."
                 )
                 verdict = ""
@@ -383,7 +419,7 @@ while True:
                         ],
                         temperature=edit_temp,
                     )
-                    edit_reply_text = edit_reply.choices[0].message.content.strip()
+                    edit_reply_text = content_to_text(edit_reply.choices[0].message.content).strip()
                     if edit_reply_text.startswith("```"):
                         edit_first_line_break = edit_reply_text.find("\n")
                         edit_inside_fence = edit_reply_text[edit_first_line_break + 1:]
@@ -393,7 +429,7 @@ while True:
                         edit_reply_text = edit_inside_fence.strip()
                     if show_raw == "1":
                         print("Editor raw reply: " + repr(edit_reply.choices[0].message.content))
-                    verdict_record = json.loads(edit_reply_text)
+                    verdict_record = json.loads(extract_json(edit_reply_text))
                     verdict = verdict_record.get("verdict", "")
                     new_question = verdict_record.get("question", "")
                     new_answer = verdict_record.get("answer", "")
@@ -405,9 +441,9 @@ while True:
                         final_question = new_question.strip()
                         final_answer = new_answer.strip()
                     else:
-                        final_question = record["question"].strip()
-                        final_answer = record["answer"].strip()
-                    if final_question == record["question"].strip() and final_answer == record["answer"].strip():
+                        final_question = str(record["question"]).strip()
+                        final_answer = str(record["answer"]).strip()
+                    if final_question == str(record["question"]).strip() and final_answer == str(record["answer"]).strip():
                         kept_unchanged = kept_unchanged + 1
                     else:
                         kept_edited = kept_edited + 1
@@ -417,6 +453,7 @@ while True:
                     removed = removed + 1
                 else:
                     unedited = unedited + 1
+                    record = {"question": str(record["question"]), "answer": str(record["answer"])}
                     kept.append(record)
                     kept_questions.append(record["question"])
                 print("Edited " + str(total) + " record(s) so far")
