@@ -10,11 +10,10 @@ import json
 import os
 import urllib.parse
 import urllib.request
-import random
 
 from openai import OpenAI
 
-VERSION = "0.0.2 Alpha"
+VERSION = "0.0.2 Alpha Slim"
 
 need_setup = True
 
@@ -41,71 +40,23 @@ while True:
         print("Yukmo CSDGT " + VERSION + " - licensed under AGPLv3")
         print()
         print("Section 1: Convenience ---")
-        print()
-        print("*[1/1] Choose which convenience setting you want to use? Select one of the following:")
-        print("0. Configure advanced")
-        print("1. Configure normally (default)")
-        print("2. Ollama, Port 11434")
-        print("3. Mistral AI, Standard")
-        print("4. Mistral AI, European Union")
-        print("5. HuggingFace Inference")
-        try:
-            convenience_config=int(input())
-        except ValueError:
-            convenience_config=1
-        if convenience_config != 0 and convenience_config != 1 and convenience_config != 2 and convenience_config != 3 and convenience_config != 4 and convenience_config != 5:
-            convenience_config=1
-            print("Option not set for config. Set to 1.")
-        print()
+        print("Skipping in slim version.")
+        edit_config=1
         print("Section 2: Setup ---")
         print()
-        if convenience_config == 2:
-            base_url="http://localhost:11434/v1"
-            print("[1/6] Set Base URL: http://localhost:11434/v1")
-        elif convenience_config == 3:
-            base_url="https://api.mistral.ai/v1"
-            print("[1/6] Set Base URL: https://api.mistral.ai/v1")
-        elif convenience_config == 4:
-            base_url="https://eu.api.mistral.ai/v1"
-            print("[1/6] Set Base URL: https://eu.api.mistral.ai/v1")
-        elif convenience_config == 5:
-            base_url="https://router.huggingface.co/v1"
-            print("[1/6] Set Base URL: https://router.huggingface.co/v1")
-        else:
-            print("*[1/6] Base URL:")
-            base_url = input().strip()
+        print("*[1/6] Base URL:")
+        base_url = input().strip()
 
-        if convenience_config == 2:
-            api_key = "DEFAULT"
-            print("[2/6] API Key set to placeholder 'DEFAULT'")
-        else:
-            print("*[2/6] API Key:")
-            api_key = input().strip()
-
+        print("*[2/6] API Key:")
+        api_key = input().strip()
 
         print("*[3/6] Model Name: ")
         model = input().strip()
 
-        if convenience_config == 0:
-            print("*[4/6] Temperature:")
-            try:
-                temp=float(input())
-            except ValueError:
-                temp=0.65
-                print("Temperature not a number. Set to 0.65.")
-        else:
-            temp=0.65
-            print("[4/6] Temperature set to 0.65")
+        temp=0.65
+        print("[4/6] Temperature set to 0.65")
 
-        print("Search can add real web results to help the model write its answers.")
-        print("*[5/6] Use Mojeek Search? 0 = no (default), 1 = yes:")
-        use_mojeek = input() or "0"
-        if use_mojeek == "1":
-            print("[5/6] Mojeek API Key:")
-            mojeek_key = input().strip()
-        else:
-            mojeek_key = ""
-
+        print("Search option skipped in slim version.")
         print("A resource folder is a folder of .txt and .md files the model can read for information.")
         print("*[6/6] Resource folder path (leave blank for none):")
         resource_folder = input().strip()
@@ -132,37 +83,7 @@ while True:
         print()
         print("Questions asked, let's get on with it.")
         print()
-        greetn = random.randint(1, 10)
-        if greetn == 1:
-            print("Let's do it!")
-            print()
-        elif greetn == 2:
-            print("Let's do it, after a cup of tea.")
-            print()
-        elif greetn == 3:
-            print("Let's do it, after a glass of water.")
-            print()
-        elif greetn == 4:
-            print("Let's do it, after I play a level of SuperTux.")
-            print()
-        elif greetn == 5:
-            print("Let's do it, after I get over the fear of snakes.")
-            print()
-        elif greetn == 6:
-            print("Let's do it, after I lament about litter and how humans are destroying the planet.")
-            print()
-        elif greetn == 7:
-            print("Let's do it, after I rant on about how data centres cannot sustain phones and phones cannot run big models.")
-            print()
-        elif greetn == 8:
-            print("Let's do it, after I get a Swiss roll and write an essay on how it was a British thing, not a Swiss thing.")
-            print()
-        elif greetn == 9:
-            print("Let's do it, oh dear, more paperwork for me!")
-            print()
-        elif greetn == 10:
-            print("Let's do it, after I procrastinate.")
-            print()
+        print("Let's do it!")
 
         resource_text = ""
         if resource_folder != "":
@@ -302,187 +223,7 @@ while True:
     print("Section 5: Editor ---")
     print()
     print("A model reads each record, checks it for factual errors, duplication and redundancy, and edits or removes it.")
-    print("*[1/1] Run the editor? 0 = no (default), 1 = yes with the current model config, 2 = yes with a new model config:")
-    edit_on = input() or "0"
-
-    if edit_on == "1":
-        edit_client = client
-        edit_model = model
-        edit_temp = 0.2
-        print("Using the current model config for editing.")
-    elif edit_on == "2":
-        print()
-        print("Section 5a: Editor Model Setup ---")
-        print()
-        print("*[1/5] Choose which convenience setting you want to use? Select one of the following:")
-        print("0. Configure advanced")
-        print("1. Configure normally (default)")
-        print("2. Ollama, Port 11434")
-        print("3. Mistral AI, Standard")
-        print("4. Mistral AI, European Union")
-        print("5. HuggingFace Inference")
-        try:
-            edit_config = int(input())
-        except ValueError:
-            edit_config = 1
-        if edit_config != 0 and edit_config != 1 and edit_config != 2 and edit_config != 3 and edit_config != 4 and edit_config != 5:
-            edit_config = 1
-            print("Option not set for config. Set to 1.")
-        if edit_config == 2:
-            edit_base_url = "http://localhost:11434/v1"
-            print("[2/5] Set Base URL: http://localhost:11434/v1")
-        elif edit_config == 3:
-            edit_base_url = "https://api.mistral.ai/v1"
-            print("[2/5] Set Base URL: https://api.mistral.ai/v1")
-        elif edit_config == 4:
-            edit_base_url = "https://eu.api.mistral.ai/v1"
-            print("[2/5] Set Base URL: https://eu.api.mistral.ai/v1")
-        elif edit_config == 5:
-            edit_base_url = "https://router.huggingface.co/v1"
-            print("[2/5] Set Base URL: https://router.huggingface.co/v1")
-        else:
-            print("*[2/5] Base URL:")
-            edit_base_url = input().strip()
-        if edit_config == 2:
-            edit_api_key = "DEFAULT"
-            print("[3/5] API Key set to placeholder 'DEFAULT'")
-        else:
-            print("*[3/5] API Key:")
-            edit_api_key = input().strip()
-        print("*[4/5] Model Name: ")
-        edit_model = input().strip()
-        if edit_config == 0:
-            print("*[5/5] Temperature:")
-            try:
-                edit_temp = float(input())
-            except ValueError:
-                edit_temp = 0.2
-                print("Temperature not a number. Set to 0.2.")
-        else:
-            edit_temp = 0.2
-            print("[5/5] Temperature set to 0.2")
-        edit_client = OpenAI(base_url=edit_base_url, api_key=edit_api_key)
-        print("Using a new model config for editing.")
-
-    if edit_on == "1" or edit_on == "2":
-        edit_instructions = (
-            "You are an editor of a question and answer dataset. You are given one record "
-            "and the list of questions already kept in the dataset. "
-            "Check the record for factual errors, and check whether it duplicates or is redundant with the kept questions. "
-            "Reply with JSON only, using the key 'verdict' with the value 'keep' or 'remove'. "
-            "If the record is factually wrong, correct the 'answer' or the whole record. "
-            "If it merely repeats a kept question or adds nothing new, remove it. "
-            "If you keep it, also include the keys 'question' and 'answer' with the final version, "
-            "which may be unchanged, corrected or reworded."
-        )
-        kept = []
-        kept_questions = []
-        kept_unchanged = 0
-        kept_edited = 0
-        removed = 0
-        unedited = 0
-        total = 0
-        try:
-            for line in open(filename, "r", encoding="utf-8"):
-                if line.strip() == "":
-                    continue
-                try:
-                    record = json.loads(line)
-                except Exception:
-                    unedited = unedited + 1
-                    continue
-                if "question" not in record or "answer" not in record:
-                    unedited = unedited + 1
-                    continue
-                total = total + 1
-                if len(kept_questions) > 0:
-                    kept_list = "\n".join(kept_questions)
-                else:
-                    kept_list = "(none yet)"
-                edit_request = (
-                    "Kept questions so far:\n"
-                    + kept_list + "\n\n"
-                    "Record to edit:\n"
-                    "Question: " + str(record["question"]) + "\n"
-                    "Answer: " + str(record["answer"]) + "\n\n"
-                    "Edit this record according to your instructions."
-                )
-                verdict = ""
-                new_question = ""
-                new_answer = ""
-                try:
-                    edit_reply = edit_client.chat.completions.create(
-                        model=edit_model,
-                        messages=[
-                            {"role": "system", "content": edit_instructions},
-                            {"role": "user", "content": edit_request},
-                        ],
-                        temperature=edit_temp,
-                    )
-                    edit_reply_text = content_to_text(edit_reply.choices[0].message.content).strip()
-                    if edit_reply_text.startswith("```"):
-                        edit_first_line_break = edit_reply_text.find("\n")
-                        edit_inside_fence = edit_reply_text[edit_first_line_break + 1:]
-                        edit_fence_end = edit_inside_fence.rfind("```")
-                        if edit_fence_end != -1:
-                            edit_inside_fence = edit_inside_fence[:edit_fence_end]
-                        edit_reply_text = edit_inside_fence.strip()
-                    if show_raw == "1":
-                        print("Editor raw reply: " + repr(edit_reply.choices[0].message.content))
-                    verdict_record = json.loads(extract_json(edit_reply_text))
-                    verdict = verdict_record.get("verdict", "")
-                    new_question = verdict_record.get("question", "")
-                    new_answer = verdict_record.get("answer", "")
-                except Exception as edit_problem:
-                    print("Editor could not judge record " + str(total) + ": " + str(edit_problem))
-                    verdict = ""
-                if verdict == "keep":
-                    if new_question != "" and new_answer != "":
-                        final_question = new_question.strip()
-                        final_answer = new_answer.strip()
-                    else:
-                        final_question = str(record["question"]).strip()
-                        final_answer = str(record["answer"]).strip()
-                    if final_question == str(record["question"]).strip() and final_answer == str(record["answer"]).strip():
-                        kept_unchanged = kept_unchanged + 1
-                    else:
-                        kept_edited = kept_edited + 1
-                    kept.append({"question": final_question, "answer": final_answer})
-                    kept_questions.append(final_question)
-                elif verdict == "remove":
-                    removed = removed + 1
-                else:
-                    unedited = unedited + 1
-                    record = {"question": str(record["question"]), "answer": str(record["answer"])}
-                    kept.append(record)
-                    kept_questions.append(record["question"])
-                print("Edited " + str(total) + " record(s) so far")
-            file = open(filename, "w", encoding="utf-8")
-            for record in kept:
-                file.write(json.dumps(record) + "\n")
-            file.close()
-            print("Editor finished: kept unchanged: " + str(kept_unchanged) + ", kept with changes: " + str(kept_edited) + ", removed (duplicate or redundant): " + str(removed) + ", could not edit (kept as they were): " + str(unedited))
-        except Exception:
-            print("Could not edit the file. It was left as it was.")
-    else:
-        print("No editing this time.")
-
+    print("[1/1] The editor will not run in the slim version.")
     print()
-    print("Section 6: What Next ---")
-    print()
-    print("*[1/1] Choose one of the following:")
-    print("0. Exit")
-    print("1. Generate another dataset with the same settings")
-    print("2. Go back and set everything up again")
-    what_next = input() or "0"
-    if what_next == "1":
-        print("Same settings, here we go again.")
-        print()
-        need_setup = False
-    elif what_next == "2":
-        print("Starting from the top.")
-        print()
-        need_setup = True
-    else:
-        print("Goodbye.")
-        break
+    print("Goodbye.")
+    break
