@@ -13,7 +13,7 @@ import urllib.request
 
 from openai import OpenAI
 
-VERSION = "0.0.2 Alpha Slim"
+VERSION = "0.0.3 Alpha Slim"
 
 need_setup = True
 
@@ -37,7 +37,8 @@ def extract_json(text):
 
 while True:
     if need_setup:
-        print("Yukmo CSDGT " + VERSION + " - licensed under AGPLv3")
+        print("Yukmo CSDGT " + VERSION + " .")
+        print("This program is licensed under the GNU Affero General Public License version 3.")
         print()
         print("Section 1: Convenience ---")
         print("Skipping in slim version.")
@@ -62,9 +63,7 @@ while True:
         resource_folder = input().strip()
 
         print("Show raw replies prints what the model actually said, for finding problems. Leave off normally.")
-        print("*[1/1] Show raw replies? 0 = no (default), 1 = yes:")
-        show_raw = input() or "0"
-
+        print("[1/1] Not showing raw replies in slim.")
         print()
         print("Section 3: Dataset Preferences ---")
         print()
