@@ -4,7 +4,7 @@ A command-line tool for generating synthetic question-and-answer datasets in JSO
 
 This tool exists because I wanted a straightforward way to make AI datasets, and it is part of [Yukmo](https://www.yukmo.com), the project my friend and I are building together. Rather than being a polished product, it is a genuine work-in-progress that solves a real problem for us, and it is published in that spirit.
 
-It works with any OpenAI-compatible endpoint, including local models through Ollama, Mistral AI and HuggingFace Inference, so the entire pipeline can run on your own machine for free.
+It works with any OpenAI-compatible endpoint, including local models through Ollama, Mistral AI and HuggingFace Inference, or you may bring your own endpoint, so the entire pipeline can run on your own machine and it is potentially easier to use.
 
 ## Getting started
 
