@@ -14,7 +14,7 @@ import random
 
 from openai import OpenAI
 
-VERSION = "0.0.2 Alpha"
+VERSION = "0.0.3 Alpha"
 
 need_setup = True
 
@@ -38,7 +38,8 @@ def extract_json(text):
 
 while True:
     if need_setup:
-        print("Yukmo CSDGT " + VERSION + " - licensed under AGPLv3")
+        print("Yukmo CSDGT " + VERSION + " .")
+        print("This program is licensed under the GNU Affero General Public License version 3.")
         print()
         print("Section 1: Convenience ---")
         print()
@@ -61,33 +62,33 @@ while True:
         print()
         if convenience_config == 2:
             base_url="http://localhost:11434/v1"
-            print("[1/6] Set Base URL: http://localhost:11434/v1")
+            print("[1/7] Set Base URL: http://localhost:11434/v1")
         elif convenience_config == 3:
             base_url="https://api.mistral.ai/v1"
-            print("[1/6] Set Base URL: https://api.mistral.ai/v1")
+            print("[1/7] Set Base URL: https://api.mistral.ai/v1")
         elif convenience_config == 4:
             base_url="https://eu.api.mistral.ai/v1"
-            print("[1/6] Set Base URL: https://eu.api.mistral.ai/v1")
+            print("[1/7] Set Base URL: https://eu.api.mistral.ai/v1")
         elif convenience_config == 5:
             base_url="https://router.huggingface.co/v1"
-            print("[1/6] Set Base URL: https://router.huggingface.co/v1")
+            print("[1/7] Set Base URL: https://router.huggingface.co/v1")
         else:
-            print("*[1/6] Base URL:")
+            print("*[1/7] Base URL:")
             base_url = input().strip()
 
         if convenience_config == 2:
             api_key = "DEFAULT"
-            print("[2/6] API Key set to placeholder 'DEFAULT'")
+            print("[2/7] API Key set to placeholder 'DEFAULT'")
         else:
-            print("*[2/6] API Key:")
+            print("*[2/7] API Key:")
             api_key = input().strip()
 
 
-        print("*[3/6] Model Name: ")
+        print("*[3/7] Model Name: ")
         model = input().strip()
 
         if convenience_config == 0:
-            print("*[4/6] Temperature:")
+            print("*[4/7] Temperature:")
             try:
                 temp=float(input())
             except ValueError:
@@ -95,24 +96,28 @@ while True:
                 print("Temperature not a number. Set to 0.65.")
         else:
             temp=0.65
-            print("[4/6] Temperature set to 0.65")
+            print("[4/7] Temperature set to 0.65")
 
         print("Search can add real web results to help the model write its answers.")
         print("*[5/6] Use Mojeek Search? 0 = no (default), 1 = yes:")
         use_mojeek = input() or "0"
         if use_mojeek == "1":
-            print("[5/6] Mojeek API Key:")
+            print("[5/7] Mojeek API Key:")
             mojeek_key = input().strip()
         else:
             mojeek_key = ""
 
         print("A resource folder is a folder of .txt and .md files the model can read for information.")
-        print("*[6/6] Resource folder path (leave blank for none):")
+        print("*[6/7] Resource folder path (leave blank for none):")
         resource_folder = input().strip()
 
-        print("Show raw replies prints what the model actually said, for finding problems. Leave off normally.")
-        print("*[1/1] Show raw replies? 0 = no (default), 1 = yes:")
-        show_raw = input() or "0"
+        if use_config == 0:
+            print("*[7/7] Show raw replies? 0 = no (default), 1 = yes:")
+            show_raw = input() or "0"
+        else:
+            show_raw = 0
+            print("[7/7] Hiding raw replies by default")
+
 
         print()
         print("Section 3: Dataset Preferences ---")
