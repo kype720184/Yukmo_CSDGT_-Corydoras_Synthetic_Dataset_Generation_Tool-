@@ -15,7 +15,7 @@ pip install -r requirements.txt
 python Yukmo_CSDGT.py
 ```
 
-The tool asks for everything it needs: which provider to use, the model, a topic, and how many examples to generate. It then writes the dataset incrementally as JSONL, checks each record for broken, too short and duplicate entries, and can run a model-powered editor over the result to remove errors and redundancy.
+The tool asks for everything it needs: which provider to use, the model, a topic, and how many examples to generate. It then writes the dataset incrementally as JSONL, checks each record for broken, too short and duplicate entries, but cannot run a model-powered editor over the result to remove errors and redundancy as that is in the main branch.
 
 ## My testing
 I used VSCodium to make and test this program, and I as a random 13 year old am not affiliated in any way with them, except for using VSCodium because Thonny was getting a bit boring, and tried to cause some issues with my setup to say the least. VSCodum Flatpak was not as problematic and while I could have diagnosed Thonny, I wanted a proper feeling IDE, not what feels like a hand holding toy.
