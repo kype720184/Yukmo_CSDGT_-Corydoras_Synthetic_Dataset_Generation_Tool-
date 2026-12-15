@@ -14,7 +14,7 @@ import random
 
 from openai import OpenAI
 
-VERSION = "0.0.3 Alpha"
+VERSION = "0.0.4 Alpha"
 
 need_setup = True
 
@@ -38,8 +38,7 @@ def extract_json(text):
 
 while True:
     if need_setup:
-        print("Yukmo CSDGT " + VERSION + " .")
-        print("This program is licensed under the GNU Affero General Public License version 3.")
+        print("Yukmo CSDGT " + VERSION + " - licensed under AGPLv3")
         print()
         print("Section 1: Convenience ---")
         print()
@@ -99,7 +98,7 @@ while True:
             print("[4/7] Temperature set to 0.65")
 
         print("Search can add real web results to help the model write its answers.")
-        print("*[5/6] Use Mojeek Search? 0 = no (default), 1 = yes:")
+        print("*[5/7] Use Mojeek Search? 0 = no (default), 1 = yes:")
         use_mojeek = input() or "0"
         if use_mojeek == "1":
             print("[5/7] Mojeek API Key:")
@@ -111,13 +110,13 @@ while True:
         print("*[6/7] Resource folder path (leave blank for none):")
         resource_folder = input().strip()
 
-        if use_config == 0:
+        if convenience_config == 0:
+            print("Show raw replies prints what the model actually said, for finding problems. Leave off normally.")
             print("*[7/7] Show raw replies? 0 = no (default), 1 = yes:")
             show_raw = input() or "0"
         else:
-            show_raw = 0
+            show_raw = "0"
             print("[7/7] Hiding raw replies by default")
-
 
         print()
         print("Section 3: Dataset Preferences ---")
