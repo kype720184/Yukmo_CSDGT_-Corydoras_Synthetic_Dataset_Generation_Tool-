@@ -14,7 +14,7 @@ import random
 
 from openai import OpenAI
 
-VERSION = "0.0.4 Alpha"
+VERSION = "0.0.5 Alpha"
 
 need_setup = True
 
@@ -184,15 +184,18 @@ while True:
                 print("Could not read the folder. Continuing without resource files.")
                 resource_text = ""
 
-        instructions = "You generate training examples. Reply with JSON only, using the keys 'question' and 'answer'."
+        instructions = "You generate training examples. Reply with JSON only, using the keys 'question' and 'answer'. Do not repeat or duplicate similar or exact examples."
 
     client = OpenAI(base_url=base_url, api_key=api_key)
 
+    output_dir = os.path.dirname(filename)
+    if output_dir != "":
+        os.makedirs(output_dir, exist_ok=True)
     file = open(filename, "w", encoding="utf-8")
     saved = 0
 
     for number in range(1, eg_num + 1):
-        request = "Write one question and answer about " + topic + " for the user."
+        request = "Write one question and answer about " + topic + " for the user in jsonl format. Do not repeat examples."
         if resource_text != "":
             request = (
                 "Use this information from the resource folder if it is related to the topic:\n\n"
