@@ -36,6 +36,6 @@ Tested with:
 
 ## Licence
 
-Copyright (c) 2026 Kype720184, Yukmo Software. Licensed under the GNU Affero General Public License version 3 or later. See the [LICENSE](LICENSE) file.
+Copyright (c) 2026 Kype720184, [Yukmo](https://www.yukmo.com). Licensed under the GNU Affero General Public License version 3 or later. See the [LICENSE](LICENSE) file.
 
 Artificial intelligence models were used to assist the making of this program, but not to replace human effort.
