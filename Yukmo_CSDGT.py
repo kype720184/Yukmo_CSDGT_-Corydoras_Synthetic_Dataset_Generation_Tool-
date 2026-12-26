@@ -16,7 +16,7 @@ import random
 
 from openai import OpenAI
 
-VERSION = "0.0.7 Alpha"
+VERSION = "0.0.8 Alpha"
 
 need_setup = True
 
@@ -83,6 +83,10 @@ question_angles = [
     "a question explaining why something matters",
 ]
 search_modifiers = ["", " tips", " examples", " common mistakes", " basics", " explained"]
+
+# Mojeek results are cached per query modifier: one fetch per modifier per
+# run, not one fetch per example.
+mojeek_cache = {}
 generated_questions = []
 
 while True:
@@ -224,8 +228,8 @@ while True:
                     if file_name.endswith(".txt") or file_name.endswith(".md"):
                         full_path = os.path.join(resource_folder, file_name)
                         file_contents = open(full_path, "r", encoding="utf-8").read()
-                        if len(file_contents) > 2000:
-                            file_contents = file_contents[:2000] + "\n... (file cut short)"
+                        if len(file_contents) > 1200:
+                            file_contents = file_contents[:1200] + "\n... (file cut short)"
                         resource_text = resource_text + "File: " + file_name + "\n"
                         resource_text = resource_text + file_contents + "\n\n"
                 print("Read " + str(resource_text.count("File: ")) + " file(s) from the folder.")
@@ -250,8 +254,8 @@ while True:
             "Frame it as " + angle + ". Do not repeat examples."
         )
         if generated_questions:
-            recent = random.sample(generated_questions, min(6, len(generated_questions)))
-            request = request + "\nAvoid questions similar to these:\n- " + "\n- ".join(recent)
+            recent = random.sample(generated_questions, min(4, len(generated_questions)))
+            request = request + "\nAvoid questions similar to these:\n- " + "\n- ".join(q[:80] for q in recent)
         if resource_text != "":
             request = (
                 "Use this information from the resource folder if it is related to the topic:\n\n"
@@ -261,22 +265,25 @@ while True:
             )
         if use_mojeek == "1":
             search_text = ""
-            try:
-                url = "https://api.mojeek.com/search?" + urllib.parse.urlencode(
-                    {"q": topic + random.choice(search_modifiers), "api_key": mojeek_key, "fmt": "json"}
-                )
-                with urllib.request.urlopen(url) as page:
-                    data = json.loads(page.read().decode("utf-8"))
-                results = data["response"]["results"]
-                for result in random.sample(results, min(3, len(results))):
-                    search_text = search_text + "Title: " + result.get("title", "") + "\n"
-                    search_text = search_text + "Description: " + result.get("desc", "") + "\n"
-                    search_text = search_text + "URL: " + result.get("url", "") + "\n\n"
-            except Exception as search_problem:
-                if not search_failure_reported:
-                    print("Mojeek search failed (continuing without web results): " + str(search_problem))
-                    search_failure_reported = True
-                search_text = ""
+            modifier = random.choice(search_modifiers)
+            if modifier not in mojeek_cache:
+                try:
+                    url = "https://api.mojeek.com/search?" + urllib.parse.urlencode(
+                        {"q": topic + modifier, "api_key": mojeek_key, "fmt": "json"}
+                    )
+                    with urllib.request.urlopen(url) as page:
+                        data = json.loads(page.read().decode("utf-8"))
+                    results = data["response"]["results"]
+                    mojeek_cache[modifier] = random.sample(results, min(3, len(results)))
+                except Exception as search_problem:
+                    if not search_failure_reported:
+                        print("Mojeek search failed (continuing without web results): " + str(search_problem))
+                        search_failure_reported = True
+                    mojeek_cache[modifier] = []
+            for result in mojeek_cache[modifier]:
+                search_text = search_text + "Title: " + result.get("title", "") + "\n"
+                search_text = search_text + "Description: " + result.get("desc", "") + "\n"
+                search_text = search_text + "URL: " + result.get("url", "") + "\n\n"
             if search_text != "":
                 request = (
                     "Use this web search information to write your answer:\n"
