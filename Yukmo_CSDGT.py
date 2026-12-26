@@ -8,10 +8,19 @@
 
 import json
 import os
+import signal
+import sys
+import urllib.parse
+import urllib.request
+import random
 
 from openai import OpenAI
 
-VERSION = "0.0.5 Alpha Slim"
+VERSION = "0.0.8 Alpha Slim"
+
+# Models that rejected temperature with a 400 are remembered here, so later
+# calls skip it instead of failing again.
+no_temperature_models = set()
 
 
 def content_to_text(content):
@@ -30,6 +39,46 @@ def extract_json(text):
     if start != -1 and end > start:
         return text[start:end + 1]
     return text
+
+
+def chat_with_retry(chat_client, **kwargs):
+    model = kwargs.get("model")
+    if model in no_temperature_models and "temperature" in kwargs:
+        kwargs = {k: v for k, v in kwargs.items() if k != "temperature"}
+    try:
+        return chat_client.chat.completions.create(**kwargs)
+    except Exception as problem:
+        text = str(problem).lower()
+        if ("temperature" in text or "reasoning_effort" in text) and "temperature" in kwargs:
+            no_temperature_models.add(model)
+            kwargs = {k: v for k, v in kwargs.items() if k != "temperature"}
+            return chat_client.chat.completions.create(**kwargs)
+        raise
+
+
+def _sigint_handler(signum, frame):
+    print()
+    print("Interrupted. Goodbye.")
+    sys.exit(0)
+
+
+signal.signal(signal.SIGINT, _sigint_handler)
+
+# Question angles, rotated per example so the generated questions do not all
+# share the same phrasing.
+question_angles = [
+    "a how-to question",
+    "a common-mistakes question",
+    "a comparison question",
+    "a beginner-friendly explanation",
+    "a troubleshooting question",
+    "a real-world scenario",
+    "a casual everyday use case",
+    "a best-practices question",
+    "a question about choosing between options",
+    "a question explaining why something matters",
+]
+generated_questions = []
 
 
 print("Yukmo CSDGT " + VERSION + " .")
@@ -83,8 +132,8 @@ if resource_folder != "":
             if file_name.endswith(".txt") or file_name.endswith(".md"):
                 full_path = os.path.join(resource_folder, file_name)
                 file_contents = open(full_path, "r", encoding="utf-8").read()
-                if len(file_contents) > 2000:
-                    file_contents = file_contents[:2000] + "\n... (file cut short)"
+                if len(file_contents) > 1200:
+                    file_contents = file_contents[:1200] + "\n... (file cut short)"
                 resource_text = resource_text + "File: " + file_name + "\n"
                 resource_text = resource_text + file_contents + "\n\n"
         print("Read " + str(resource_text.count("File: ")) + " file(s) from the folder.")
@@ -96,14 +145,18 @@ instructions = "You generate training examples. Reply with JSON only, using the 
 
 client = OpenAI(base_url=base_url, api_key=api_key)
 
-output_dir = os.path.dirname(filename)
-if output_dir != "":
-    os.makedirs(output_dir, exist_ok=True)
 file = open(filename, "w", encoding="utf-8")
 saved = 0
 
 for number in range(1, eg_num + 1):
-    request = "Write one question and answer about " + topic + " for the user in jsonl format. Do not repeat examples."
+    angle = random.choice(question_angles)
+    request = (
+        "Write one question and answer about " + topic + " for the user in jsonl format. "
+        "Frame it as " + angle + ". Do not repeat examples."
+    )
+    if generated_questions:
+        recent = random.sample(generated_questions, min(4, len(generated_questions)))
+        request = request + "\nAvoid questions similar to these:\n- " + "\n- ".join(q[:80] for q in recent)
     if resource_text != "":
         request = (
             "Use this information from the resource folder if it is related to the topic:\n\n"
@@ -112,7 +165,8 @@ for number in range(1, eg_num + 1):
             + request
         )
     try:
-        reply = client.chat.completions.create(
+        reply = chat_with_retry(
+            client,
             model=model,
             messages=[
                 {"role": "system", "content": instructions},
@@ -131,6 +185,8 @@ for number in range(1, eg_num + 1):
         record = json.loads(extract_json(reply_text))
         file.write(json.dumps(record) + "\n")
         saved = saved + 1
+        if isinstance(record.get("question"), str) and record["question"].strip():
+            generated_questions.append(record["question"].strip().lower()[:120])
     except Exception as problem:
         print("Example " + str(number) + " failed: " + str(problem))
 
