@@ -16,7 +16,7 @@ import random
 
 from openai import OpenAI
 
-VERSION = "0.0.6 Alpha"
+VERSION = "0.0.7 Alpha"
 
 need_setup = True
 
@@ -67,6 +67,23 @@ def _sigint_handler(signum, frame):
 
 
 signal.signal(signal.SIGINT, _sigint_handler)
+
+# Question angles and search-query modifiers, rotated per example so the
+# generated questions do not all share the same phrasing.
+question_angles = [
+    "a how-to question",
+    "a common-mistakes question",
+    "a comparison question",
+    "a beginner-friendly explanation",
+    "a troubleshooting question",
+    "a real-world scenario",
+    "a casual everyday use case",
+    "a best-practices question",
+    "a question about choosing between options",
+    "a question explaining why something matters",
+]
+search_modifiers = ["", " tips", " examples", " common mistakes", " basics", " explained"]
+generated_questions = []
 
 while True:
     if need_setup:
@@ -227,7 +244,14 @@ while True:
     saved = 0
 
     for number in range(1, eg_num + 1):
-        request = "Write one question and answer about " + topic + " for the user in jsonl format. Do not repeat examples."
+        angle = random.choice(question_angles)
+        request = (
+            "Write one question and answer about " + topic + " for the user in jsonl format. "
+            "Frame it as " + angle + ". Do not repeat examples."
+        )
+        if generated_questions:
+            recent = random.sample(generated_questions, min(6, len(generated_questions)))
+            request = request + "\nAvoid questions similar to these:\n- " + "\n- ".join(recent)
         if resource_text != "":
             request = (
                 "Use this information from the resource folder if it is related to the topic:\n\n"
@@ -239,12 +263,12 @@ while True:
             search_text = ""
             try:
                 url = "https://api.mojeek.com/search?" + urllib.parse.urlencode(
-                    {"q": topic, "api_key": mojeek_key, "fmt": "json"}
+                    {"q": topic + random.choice(search_modifiers), "api_key": mojeek_key, "fmt": "json"}
                 )
                 with urllib.request.urlopen(url) as page:
                     data = json.loads(page.read().decode("utf-8"))
                 results = data["response"]["results"]
-                for result in results[:5]:
+                for result in random.sample(results, min(3, len(results))):
                     search_text = search_text + "Title: " + result.get("title", "") + "\n"
                     search_text = search_text + "Description: " + result.get("desc", "") + "\n"
                     search_text = search_text + "URL: " + result.get("url", "") + "\n\n"
@@ -283,6 +307,8 @@ while True:
             record = json.loads(extract_json(reply_text))
             file.write(json.dumps(record) + "\n")
             saved = saved + 1
+            if isinstance(record.get("question"), str) and record["question"].strip():
+                generated_questions.append(record["question"].strip().lower()[:120])
         except KeyboardInterrupt:
             print("Interrupted. Goodbye.")
             file.close()
