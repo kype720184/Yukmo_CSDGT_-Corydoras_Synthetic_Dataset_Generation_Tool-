@@ -8,15 +8,23 @@
 
 import json
 import os
+import signal
+import sys
 import urllib.parse
 import urllib.request
 import random
 
 from openai import OpenAI
 
-VERSION = "0.0.5 Alpha"
+VERSION = "0.0.6 Alpha"
 
 need_setup = True
+
+search_failure_reported = False
+
+# Models that rejected temperature with a 400 are remembered here, so later
+# calls skip it instead of failing again.
+no_temperature_models = set()
 
 
 def content_to_text(content):
@@ -35,6 +43,30 @@ def extract_json(text):
     if start != -1 and end > start:
         return text[start:end + 1]
     return text
+
+
+def chat_with_retry(chat_client, **kwargs):
+    model = kwargs.get("model")
+    if model in no_temperature_models and "temperature" in kwargs:
+        kwargs = {k: v for k, v in kwargs.items() if k != "temperature"}
+    try:
+        return chat_client.chat.completions.create(**kwargs)
+    except Exception as problem:
+        text = str(problem).lower()
+        if ("temperature" in text or "reasoning_effort" in text) and "temperature" in kwargs:
+            no_temperature_models.add(model)
+            kwargs = {k: v for k, v in kwargs.items() if k != "temperature"}
+            return chat_client.chat.completions.create(**kwargs)
+        raise
+
+
+def _sigint_handler(signum, frame):
+    print()
+    print("Interrupted. Goodbye.")
+    sys.exit(0)
+
+
+signal.signal(signal.SIGINT, _sigint_handler)
 
 while True:
     if need_setup:
@@ -216,7 +248,10 @@ while True:
                     search_text = search_text + "Title: " + result.get("title", "") + "\n"
                     search_text = search_text + "Description: " + result.get("desc", "") + "\n"
                     search_text = search_text + "URL: " + result.get("url", "") + "\n\n"
-            except Exception:
+            except Exception as search_problem:
+                if not search_failure_reported:
+                    print("Mojeek search failed (continuing without web results): " + str(search_problem))
+                    search_failure_reported = True
                 search_text = ""
             if search_text != "":
                 request = (
@@ -226,7 +261,8 @@ while True:
                     + request
                 )
         try:
-            reply = client.chat.completions.create(
+            reply = chat_with_retry(
+                client,
                 model=model,
                 messages=[
                     {"role": "system", "content": instructions},
@@ -247,6 +283,10 @@ while True:
             record = json.loads(extract_json(reply_text))
             file.write(json.dumps(record) + "\n")
             saved = saved + 1
+        except KeyboardInterrupt:
+            print("Interrupted. Goodbye.")
+            file.close()
+            sys.exit(0)
         except Exception as problem:
             print("Example " + str(number) + " failed: " + str(problem))
 
@@ -418,7 +458,8 @@ while True:
                 new_question = ""
                 new_answer = ""
                 try:
-                    edit_reply = edit_client.chat.completions.create(
+                    edit_reply = chat_with_retry(
+                        edit_client,
                         model=edit_model,
                         messages=[
                             {"role": "system", "content": edit_instructions},
