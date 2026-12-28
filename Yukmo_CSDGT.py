@@ -16,7 +16,7 @@ import random
 
 from openai import OpenAI
 
-VERSION = "0.0.8 Alpha"
+VERSION = "0.0.9 Alpha"
 
 need_setup = True
 
@@ -68,26 +68,142 @@ def _sigint_handler(signum, frame):
 
 signal.signal(signal.SIGINT, _sigint_handler)
 
-# Question angles and search-query modifiers, rotated per example so the
-# generated questions do not all share the same phrasing.
-question_angles = [
-    "a how-to question",
-    "a common-mistakes question",
-    "a comparison question",
-    "a beginner-friendly explanation",
-    "a troubleshooting question",
-    "a real-world scenario",
-    "a casual everyday use case",
-    "a best-practices question",
-    "a question about choosing between options",
-    "a question explaining why something matters",
+# Question forms, rotated per example. Rotating topics alone was not enough
+# (audit: 14.9% of questions opened with "I'm writing a"), so the surface
+# shape of the question is rotated too.
+question_forms = [
+    "a direct technical question beginning with words like How, What, Which, When or Should",
+    "a request to review or improve a short piece of writing the asker has drafted",
+    "a troubleshooting question that describes a specific symptom and asks for the next step",
+    "a request for a plain-English explanation of a technical term or idea",
+    "a question asking for a recommendation between two named approaches",
+    "a question about a mistake the asker made, asking how to fix it",
+    "a question about how to explain a technical idea to a specific non-technical audience",
+    "a question about what to include or leave out of one section of a document",
+    "a question about how to test whether a piece of writing is understandable",
+    "a question about the order in which to do the steps of a task",
 ]
+
+# Settings (personas), rotated per example with a per-setting cap, so no
+# single scenario dominates (audit: repair cafe 8.4%, garden 9.4%, Ubuntu
+# 15.9% clusters).
+settings_list = [
+    "a community radio station", "a repair cafe", "an allotment association",
+    "a village library", "a school code club", "a Scout group",
+    "a canal boat owners club", "a residents association", "a cricket club",
+    "a seafront chip shop", "a beach clean-up group", "a small town museum",
+    "a community choir", "a charity shop", "a bike repair workshop",
+    "a youth club", "a parish council newsletter", "a family bakery",
+    "a second-hand bookshop", "a board games club", "a hiking group",
+    "a photography club", "a village drama society", "a community orchard",
+    "a Men's Shed workshop", "a food bank", "a birdwatching group",
+    "a model railway club", "a table tennis club", "a neighbourhood swap shop",
+    "a guiding unit", "a brass band", "a community cafe",
+    "a leisure centre reception", "a village fete committee",
+    "a nature reserve visitor centre", "a toy library", "a ferry volunteer crew",
+    "a tool lending library", "a tenants and residents group",
+]
+settings_used = {}
+SETTINGS_CAP_SHARE = 0.03
+
+
+def pick_setting(eg_num):
+    cap = max(1, int(eg_num * SETTINGS_CAP_SHARE))
+    for _ in range(20):
+        choice = random.choice(settings_list)
+        if settings_used.get(choice, 0) < cap:
+            settings_used[choice] = settings_used.get(choice, 0) + 1
+            return choice
+    least = min(settings_list, key=lambda s: settings_used.get(s, 0))
+    settings_used[least] = settings_used.get(least, 0) + 1
+    return least
+
+
+# Audit findings blocked once per example, then accepted on the retry so the
+# run cannot loop: overused question openings and the stock answer fragment
+# ("finally ask someone who did not write the guide to", 103 rows in the audit).
+blocked_openers = (
+    "i'm writing", "i am writing", "i help run", "i volunteer at",
+    "why does it matter", "how can i turn",
+)
+blocked_phrases = ("finally ask someone who did not write",)
+style_rejects = 0
+
+
+def style_is_blocked(record):
+    q = str(record.get("question", "")).strip().lower()
+    a = str(record.get("answer", "")).strip().lower()
+    if q.startswith(blocked_openers):
+        return True
+    for phrase in blocked_phrases:
+        if phrase in q or phrase in a:
+            return True
+    return False
+
+
+# Audit finding: Mojeek returned link-farm pages (privatebookmark.com,
+# dirstop.com, thezenweb.com and friends) that ended up cited in answers.
+# Results from known spam domains or with promo-style titles are skipped.
+spam_domains = (
+    "privatebookmark.com", "dirstop.com", "thezenweb.com",
+    "bookmarkgroups.com", "bookmarkcart.com", "elyrajne.com",
+)
+spam_title_bits = (
+    "write my ", "write-my", "case study writing", "assignment help",
+    "essay writing", "homework help", "promo code", "% discount",
+)
+spam_skipped = 0
+
+
+def result_is_spam(result_url, title):
+    u = result_url.lower()
+    t = title.lower()
+    for domain in spam_domains:
+        if domain in u:
+            return True
+    for bit in spam_title_bits:
+        if bit in t:
+            return True
+    return False
+
+
 search_modifiers = ["", " tips", " examples", " common mistakes", " basics", " explained"]
 
 # Mojeek results are cached per query modifier: one fetch per modifier per
 # run, not one fetch per example.
 mojeek_cache = {}
 generated_questions = []
+
+
+def build_request(topic, resource_text, search_text, eg_num):
+    form = random.choice(question_forms)
+    setting = pick_setting(eg_num)
+    request = (
+        "Write one question and answer about " + topic + " for the user in jsonl format. "
+        "Write it as " + form + ". "
+        "Write it from the point of view of " + setting
+        + " if that makes sense for this question; if not, pick a different everyday or workplace setting and say which one through the question itself. "
+        "Do not repeat examples."
+    )
+    if generated_questions:
+        recent = random.sample(generated_questions, min(4, len(generated_questions)))
+        request = request + "\nAvoid questions similar to these:\n- " + "\n- ".join(q[:80] for q in recent)
+    if resource_text != "":
+        request = (
+            "Use this information from the resource folder if it is related to the topic:\n\n"
+            + resource_text
+            + "\n"
+            + request
+        )
+    if search_text != "":
+        request = (
+            "Use this web search information to write your answer:\n"
+            + search_text
+            + "\n"
+            + request
+        )
+    return request
+
 
 while True:
     if need_setup:
@@ -237,7 +353,13 @@ while True:
                 print("Could not read the folder. Continuing without resource files.")
                 resource_text = ""
 
-        instructions = "You generate training examples. Reply with JSON only, using the keys 'question' and 'answer'. Do not repeat or duplicate similar or exact examples."
+        instructions = (
+            "You generate training examples. Reply with JSON only, using the keys 'question' and 'answer'. "
+            "Do not repeat or duplicate similar or exact examples. "
+            "Vary the sentence structure and opening of every question; never reuse the same opening phrase or the same stock sentences in answers. "
+            "Never invent specific commands, file names, timeout values, menu labels or product behaviour that is not in the material you were given. "
+            "When such a detail is needed, write it as a placeholder in angle brackets (for example <your-router-admin-address>) or say that it depends on the setup."
+        )
 
     client = OpenAI(base_url=base_url, api_key=api_key)
 
@@ -246,32 +368,21 @@ while True:
         os.makedirs(output_dir, exist_ok=True)
     file = open(filename, "w", encoding="utf-8")
     saved = 0
+    settings_used.clear()
+    style_rejects = 0
+    spam_skipped = 0
 
     for number in range(1, eg_num + 1):
-        angle = random.choice(question_angles)
-        request = (
-            "Write one question and answer about " + topic + " for the user in jsonl format. "
-            "Frame it as " + angle + ". Do not repeat examples."
-        )
-        if generated_questions:
-            recent = random.sample(generated_questions, min(4, len(generated_questions)))
-            request = request + "\nAvoid questions similar to these:\n- " + "\n- ".join(q[:80] for q in recent)
-        if resource_text != "":
-            request = (
-                "Use this information from the resource folder if it is related to the topic:\n\n"
-                + resource_text
-                + "\n"
-                + request
-            )
+        search_text = ""
+        search_used_url = ""
         if use_mojeek == "1":
-            search_text = ""
             modifier = random.choice(search_modifiers)
             if modifier not in mojeek_cache:
                 try:
-                    url = "https://api.mojeek.com/search?" + urllib.parse.urlencode(
+                    url = "https://api.mojeek.com/search?timeout=20&" + urllib.parse.urlencode(
                         {"q": topic + modifier, "api_key": mojeek_key, "fmt": "json"}
                     )
-                    with urllib.request.urlopen(url) as page:
+                    with urllib.request.urlopen(url, timeout=20) as page:
                         data = json.loads(page.read().decode("utf-8"))
                     results = data["response"]["results"]
                     mojeek_cache[modifier] = random.sample(results, min(3, len(results)))
@@ -280,54 +391,83 @@ while True:
                         print("Mojeek search failed (continuing without web results): " + str(search_problem))
                         search_failure_reported = True
                     mojeek_cache[modifier] = []
+            used_results = []
             for result in mojeek_cache[modifier]:
-                search_text = search_text + "Title: " + result.get("title", "") + "\n"
-                search_text = search_text + "Description: " + result.get("desc", "") + "\n"
-                search_text = search_text + "URL: " + result.get("url", "") + "\n\n"
-            if search_text != "":
-                request = (
-                    "Use this web search information to write your answer:\n"
-                    + search_text
-                    + "\n"
-                    + request
+                result_title = str(result.get("title", ""))
+                result_url = str(result.get("url", ""))
+                if result_is_spam(result_url, result_title):
+                    spam_skipped = spam_skipped + 1
+                    continue
+                used_results.append(result_url)
+                search_text = search_text + "Title: " + result_title + "\n"
+                search_text = search_text + "Description: " + str(result.get("desc", "")) + "\n"
+                search_text = search_text + "URL: " + result_url + "\n\n"
+            if used_results:
+                search_used_url = used_results[0]
+
+        saved_record = None
+        for attempt in (1, 2):
+            request = build_request(topic, resource_text, search_text, eg_num)
+            if attempt == 2:
+                request = request + (
+                    "\nYour previous attempt reused a common template opening or a stock phrase. "
+                    "Write a differently structured question and answer this time."
                 )
-        try:
-            reply = chat_with_retry(
-                client,
-                model=model,
-                messages=[
-                    {"role": "system", "content": instructions},
-                    {"role": "user", "content": request},
-                ],
-                temperature=temp,
-            )
-            reply_text = content_to_text(reply.choices[0].message.content).strip()
-            if reply_text.startswith("```"):
-                first_line_break = reply_text.find("\n")
-                inside_fence = reply_text[first_line_break + 1:]
-                fence_end = inside_fence.rfind("```")
-                if fence_end != -1:
-                    inside_fence = inside_fence[:fence_end]
-                reply_text = inside_fence.strip()
-            if show_raw == "1":
-                print("Raw reply: " + repr(reply.choices[0].message.content))
-            record = json.loads(extract_json(reply_text))
-            file.write(json.dumps(record) + "\n")
-            saved = saved + 1
-            if isinstance(record.get("question"), str) and record["question"].strip():
-                generated_questions.append(record["question"].strip().lower()[:120])
-        except KeyboardInterrupt:
-            print("Interrupted. Goodbye.")
-            file.close()
-            sys.exit(0)
-        except Exception as problem:
-            print("Example " + str(number) + " failed: " + str(problem))
+            try:
+                reply = chat_with_retry(
+                    client,
+                    model=model,
+                    messages=[
+                        {"role": "system", "content": instructions},
+                        {"role": "user", "content": request},
+                    ],
+                    temperature=temp,
+                )
+                reply_text = content_to_text(reply.choices[0].message.content).strip()
+                if reply_text.startswith("```"):
+                    first_line_break = reply_text.find("\n")
+                    inside_fence = reply_text[first_line_break + 1:]
+                    fence_end = inside_fence.rfind("```")
+                    if fence_end != -1:
+                        inside_fence = inside_fence[:fence_end]
+                    reply_text = inside_fence.strip()
+                if show_raw == "1":
+                    print("Raw reply: " + repr(reply.choices[0].message.content))
+                record = json.loads(extract_json(reply_text))
+                if attempt == 1 and style_is_blocked(record):
+                    style_rejects = style_rejects + 1
+                    continue
+                if search_used_url:
+                    record["source"] = "Mojeek web search result used as reference"
+                    record["url"] = search_used_url
+                elif resource_text != "":
+                    record["source"] = "Resource folder files and model knowledge"
+                    record["url"] = ""
+                else:
+                    record["source"] = "Model knowledge"
+                    record["url"] = ""
+                file.write(json.dumps(record) + "\n")
+                saved = saved + 1
+                saved_record = record
+                break
+            except KeyboardInterrupt:
+                print("Interrupted. Goodbye.")
+                file.close()
+                sys.exit(0)
+            except Exception as problem:
+                print("Example " + str(number) + " failed: " + str(problem))
+                break
+
+        if isinstance(saved_record, dict) and isinstance(saved_record.get("question"), str) and saved_record["question"].strip():
+            generated_questions.append(saved_record["question"].strip().lower()[:120])
 
         print(str(number) + " of " + str(eg_num) + " done, " + str(saved) + " saved")
 
     file.close()
 
-    print("Finished: " + str(saved) + " of " + str(eg_num) + " examples written to " + filename)
+    print("Finished: " + str(saved) + " of " + str(eg_num) + " examples written to " + filename
+          + " (style regenerations: " + str(style_rejects)
+          + ", spam results skipped: " + str(spam_skipped) + ")")
 
     print()
     print("Section 4: Quality Check ---")
@@ -528,15 +668,24 @@ while True:
                         kept_unchanged = kept_unchanged + 1
                     else:
                         kept_edited = kept_edited + 1
-                    kept.append({"question": final_question, "answer": final_answer})
+                    final_record = {"question": final_question, "answer": final_answer}
+                    if record.get("source") is not None:
+                        final_record["source"] = record["source"]
+                    if record.get("url") is not None:
+                        final_record["url"] = record["url"]
+                    kept.append(final_record)
                     kept_questions.append(final_question)
                 elif verdict == "remove":
                     removed = removed + 1
                 else:
                     unedited = unedited + 1
-                    record = {"question": str(record["question"]), "answer": str(record["answer"])}
-                    kept.append(record)
-                    kept_questions.append(record["question"])
+                    final_record = {"question": str(record["question"]), "answer": str(record["answer"])}
+                    if record.get("source") is not None:
+                        final_record["source"] = record["source"]
+                    if record.get("url") is not None:
+                        final_record["url"] = record["url"]
+                    kept.append(final_record)
+                    kept_questions.append(final_record["question"])
                 print("Edited " + str(total) + " record(s) so far")
             file = open(filename, "w", encoding="utf-8")
             for record in kept:
